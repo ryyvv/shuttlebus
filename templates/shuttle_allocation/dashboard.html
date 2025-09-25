@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Dashboard - Shuttle Allocation System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">
+            <i class="fas fa-tachometer-alt"></i> Dashboard
+        </h1>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ total_passengers }}</h4>
+                        <p class="mb-0">Total Passengers</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-users fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ total_routes }}</h4>
+                        <p class="mb-0">Active Routes</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-route fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ total_schedules }}</h4>
+                        <p class="mb-0">Schedules</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-calendar fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ pending_allocations }}</h4>
+                        <p class="mb-0">Pending Allocations</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-clock fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-list"></i> Recent Allocations</h5>
+            </div>
+            <div class="card-body">
+                {% if recent_allocations %}
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Passenger</th>
+                                    <th>Route</th>
+                                    <th>Departure</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for allocation in recent_allocations %}
+                                <tr>
+                                    <td>{{ allocation.passenger.name }}</td>
+                                    <td>{{ allocation.schedule.route.name }}</td>
+                                    <td>{{ allocation.schedule.departure_time|date:"M d, Y H:i" }}</td>
+                                    <td>
+                                        <span class="badge bg-{% if allocation.status == 'confirmed' %}success{% elif allocation.status == 'pending' %}warning{% else %}danger{% endif %}">
+                                            {{ allocation.get_status_display }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'allocation_detail' allocation.id %}" class="btn btn-sm btn-outline-primary">
+                                            <i class="fas fa-eye"></i> View
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted">No recent allocations found.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-tools"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'upload_file' %}" class="btn btn-primary">
+                        <i class="fas fa-upload"></i> Upload Excel Data
+                    </a>
+                    <a href="{% url 'optimize_allocation' %}" class="btn btn-success">
+                        <i class="fas fa-cogs"></i> Run Optimization
+                    </a>
+                    <a href="{% url 'forecasting' %}" class="btn btn-info">
+                        <i class="fas fa-chart-line"></i> Generate Forecast
+                    </a>
+                    <a href="{% url 'reports' %}" class="btn btn-warning">
+                        <i class="fas fa-file-alt"></i> Create Report
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

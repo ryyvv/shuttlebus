@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% load math_extras %}
+
+{% block title %}Forecasting - Shuttle Allocation System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">
+            <i class="fas fa-chart-line"></i> Demand Forecasting
+        </h1>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-cogs"></i> Generate Forecast</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="route_id" class="form-label">Select Route</label>
+                        <select class="form-control" id="route_id" name="route_id" required>
+                            <option value="">Choose a route...</option>
+                            {% for route in routes %}
+                            <option value="{{ route.id }}">{{ route.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="days_ahead" class="form-label">Forecast Period (Days)</label>
+                        <input type="number" class="form-control" id="days_ahead" name="days_ahead" 
+                               value="30" min="1" max="365" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-chart-line"></i> Generate Forecast
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-area"></i> Forecast Results</h5>
+            </div>
+            <div class="card-body">
+                {% if forecasts %}
+                    <div class="mb-4">
+                        <canvas id="forecastChart" height="200"></canvas>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Predicted Demand</th>
+                                    <th>Confidence Range</th>
+                                    <th>Projected Revenue</th>
+                                    <th>Trend</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for forecast in forecasts %}
+                                <tr>
+                                    <td>{{ forecast.date|date:"M d, Y" }}</td>
+                                    <td>
+                                        <strong>{{ forecast.predicted_demand }}</strong> passengers
+                                    </td>
+                                    <td>
+                                        {{ forecast.confidence_interval_lower|floatformat:0 }} - 
+                                        {{ forecast.confidence_interval_upper|floatformat:0 }}
+                                    </td>
+                                    <td>
+                                        ₱{{ forecast.predicted_demand|mul:forecast.route.cost_per_trip|floatformat:2|intcomma }}
+                                    </td>
+                                    <td>
+                                        {% if forecast.predicted_demand > 50 %}
+                                            <span class="badge bg-success">High</span>
+                                        {% elif forecast.predicted_demand > 25 %}
+                                            <span class="badge bg-warning">Medium</span>
+                                        {% else %}
+                                            <span class="badge bg-info">Low</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-chart-line fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">Select a route and generate forecast to see predictions</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+{% if forecasts %}
+// Forecast chart data
+const forecastData = {
+    dates: [{% for forecast in forecasts %}"{{ forecast.date|date:'M d' }}"{% if not forloop.last %},{% endif %}{% endfor %}],
+    predictions: [{% for forecast in forecasts %}{{ forecast.predicted_demand }}{% if not forloop.last %},{% endif %}{% endfor %}],
+    upper: [{% for forecast in forecasts %}{{ forecast.confidence_interval_upper|floatformat:0 }}{% if not forloop.last %},{% endif %}{% endfor %}],
+    lower: [{% for forecast in forecasts %}{{ forecast.confidence_interval_lower|floatformat:0 }}{% if not forloop.last %},{% endif %}{% endfor %}]
+};
+
+const ctx = document.getElementById('forecastChart').getContext('2d');
+new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: forecastData.dates,
+        datasets: [{
+            label: 'Predicted Demand',
+            data: forecastData.predictions,
+            borderColor: 'rgba(13, 110, 253, 1)',
+            backgroundColor: 'rgba(13, 110, 253, 0.1)',
+            fill: true
+        }, {
+            label: 'Confidence Upper',
+            data: forecastData.upper,
+            borderColor: 'rgba(255, 99, 132, 0.5)',
+            backgroundColor: 'transparent',
+            borderDash: [5, 5]
+        }, {
+            label: 'Confidence Lower',
+            data: forecastData.lower,
+            borderColor: 'rgba(255, 99, 132, 0.5)',
+            backgroundColor: 'transparent',
+            borderDash: [5, 5]
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        }
+    }
+});
+{% endif %}
+</script>
+{% endblock %}

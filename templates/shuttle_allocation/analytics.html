@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Analytics - Shuttle Allocation System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">
+            <i class="fas fa-chart-bar"></i> Analytics Dashboard
+        </h1>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-route"></i> Route Utilization</h5>
+            </div>
+            <div class="card-body">
+                {% if route_stats %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Route</th>
+                                    <th>Allocations</th>
+                                    <th>Total Cost</th>
+                                    <th>Utilization</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for route in route_stats %}
+                                <tr>
+                                    <td>{{ route.name }}</td>
+                                    <td>{{ route.total_allocations|default:0 }}</td>
+                                    <td>₱{{ route.total_cost|default:0|floatformat:2|intcomma }}</td>
+                                    <td>
+                                        {% with utilization=route.total_allocations|default:0 %}
+                                        <div class="progress" style="height: 20px;">
+                                            <div class="progress-bar" style="width: {{ utilization }}%">
+                                                {{ utilization }}%
+                                            </div>
+                                        </div>
+                                        {% endwith %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted">No route data available</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-line"></i> Monthly Trends</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="monthlyChart" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-info-circle"></i> System Overview</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-3">
+                        <div class="border rounded p-3">
+                            <h3 class="text-primary">{{ route_stats|length }}</h3>
+                            <p class="mb-0">Active Routes</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3">
+                            <h3 class="text-success">
+                                {% for route in route_stats %}{{ route.total_allocations|default:0|add:0 }}{% endfor %}
+                            </h3>
+                            <p class="mb-0">Total Allocations</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3">
+                            <h3 class="text-warning">
+                                ₱{% for route in route_stats %}{{ route.total_cost|default:0|add:0|intcomma }}{% endfor %}
+                            </h3>
+                            <p class="mb-0">Total Cost</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3">
+                            <h3 class="text-info">85%</h3>
+                            <p class="mb-0">Efficiency Score</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Monthly trends chart
+{% if monthly_data %}
+const monthlyData = {{ monthly_data|safe }};
+if (monthlyData && monthlyData.length > 0) {
+    const ctx = document.getElementById('monthlyChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: monthlyData.map(item => item.month),
+            datasets: [{
+                label: 'Allocations',
+                data: monthlyData.map(item => item.count),
+                borderColor: 'rgb(75, 192, 192)',
+                backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                tension: 0.1,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+} else {
+    document.getElementById('monthlyChart').style.display = 'none';
+    document.querySelector('#monthlyChart').parentElement.innerHTML = '<p class="text-muted text-center py-4">No monthly data available</p>';
+}
+{% else %}
+document.querySelector('#monthlyChart').parentElement.innerHTML = '<p class="text-muted text-center py-4">No monthly data available</p>';
+{% endif %}
+</script>
+{% endblock %}

@@ -1,0 +1,290 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Usage Trends - Shuttle Allocation System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">
+            <i class="fas fa-chart-line"></i> Shuttle Usage Trends
+        </h1>
+    </div>
+</div>
+
+<!-- Trend Controls -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-filter"></i> Trend Analysis</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" class="row g-3">
+                    {% csrf_token %}
+                    <div class="col-md-3">
+                        <label class="form-label">Analysis Type</label>
+                        <select name="trend_type" class="form-control">
+                            <option value="hourly">Hourly Patterns</option>
+                            <option value="daily">Daily Trends</option>
+                            <option value="route">Route Performance</option>
+                            <option value="capacity">Capacity Analysis</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Time Period</label>
+                        <select name="period" class="form-control">
+                            <option value="7">Last 7 Days</option>
+                            <option value="30">Last 30 Days</option>
+                            <option value="90">Last 90 Days</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Route (Optional)</label>
+                        <select name="route_id" class="form-control">
+                            <option value="">All Routes</option>
+                            {% for route in routes %}
+                            <option value="{{ route.id }}">{{ route.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">&nbsp;</label>
+                        <button type="submit" class="btn btn-primary d-block">
+                            <i class="fas fa-chart-bar"></i> Generate Trends
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Trend Charts -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-area"></i> Usage Trend Chart</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="trendChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-info-circle"></i> Trend Insights</h5>
+            </div>
+            <div class="card-body">
+                {% if trend_insights %}
+                    <div class="mb-3">
+                        <strong>Peak Usage:</strong><br>
+                        <span class="text-primary">{{ trend_insights.peak_time }}</span>
+                    </div>
+                    <div class="mb-3">
+                        <strong>Average Daily Usage:</strong><br>
+                        <span class="text-success">{{ trend_insights.avg_daily|floatformat:0 }} passengers</span>
+                    </div>
+                    <div class="mb-3">
+                        <strong>Growth Trend:</strong><br>
+                        <span class="text-{% if trend_insights.growth > 0 %}success{% else %}danger{% endif %}">
+                            {{ trend_insights.growth|floatformat:1 }}%
+                        </span>
+                    </div>
+                    <div class="mb-3">
+                        <strong>Capacity Utilization:</strong><br>
+                        <span class="text-warning">{{ trend_insights.utilization|floatformat:1 }}%</span>
+                    </div>
+                {% else %}
+                    <p class="text-muted">Generate trends to see insights</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Prophet Forecast -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-crystal-ball"></i> Prophet Forecast</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" action="{% url 'generate_prophet_forecast' %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">Route</label>
+                        <select name="route_id" class="form-control" required>
+                            <option value="">Select Route</option>
+                            {% for route in routes %}
+                            <option value="{{ route.id }}">{{ route.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Forecast Days</label>
+                        <input type="number" name="forecast_days" class="form-control" value="30" min="1" max="365">
+                    </div>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-magic"></i> Generate Prophet Forecast
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-line"></i> Forecast Results</h5>
+            </div>
+            <div class="card-body">
+                {% if prophet_forecast %}
+                    <canvas id="prophetChart" height="200"></canvas>
+                    <div class="mt-3">
+                        <small class="text-muted">
+                            <strong>Forecast Period:</strong> {{ prophet_forecast.start_date|date:"M d" }} - {{ prophet_forecast.end_date|date:"M d, Y" }}<br>
+                            <strong>Predicted Growth:</strong> {{ prophet_forecast.growth_rate|floatformat:1 }}%
+                        </small>
+                    </div>
+                {% else %}
+                    <p class="text-muted text-center py-4">No forecast data available</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Usage Statistics -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-table"></i> Usage Statistics</h5>
+            </div>
+            <div class="card-body">
+                {% if usage_stats %}
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Route</th>
+                                    <th>Total Usage</th>
+                                    <th>Avg Daily</th>
+                                    <th>Peak Hour</th>
+                                    <th>Utilization</th>
+                                    <th>Trend</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for stat in usage_stats %}
+                                <tr>
+                                    <td><strong>{{ stat.route_name }}</strong></td>
+                                    <td>{{ stat.total_usage|intcomma }}</td>
+                                    <td>{{ stat.avg_daily|floatformat:0 }}</td>
+                                    <td>{{ stat.peak_hour }}</td>
+                                    <td>
+                                        <div class="progress" style="height: 20px;">
+                                            <div class="progress-bar" style="width: {{ stat.utilization }}%">
+                                                {{ stat.utilization|floatformat:0 }}%
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{% if stat.trend > 0 %}success{% elif stat.trend < 0 %}danger{% else %}secondary{% endif %}">
+                                            {% if stat.trend > 0 %}↗{% elif stat.trend < 0 %}↘{% else %}→{% endif %} {{ stat.trend|floatformat:1 }}%
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted">No usage statistics available</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Trend Chart
+{% if trend_data %}
+const trendData = {{ trend_data|safe }};
+const trendCtx = document.getElementById('trendChart').getContext('2d');
+new Chart(trendCtx, {
+    type: 'line',
+    data: {
+        labels: trendData.labels,
+        datasets: [{
+            label: 'Usage',
+            data: trendData.values,
+            borderColor: 'rgba(54, 162, 235, 1)',
+            backgroundColor: 'rgba(54, 162, 235, 0.1)',
+            fill: true,
+            tension: 0.4
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        }
+    }
+});
+{% endif %}
+
+// Prophet Forecast Chart
+{% if prophet_forecast %}
+const prophetData = {{ prophet_forecast.chart_data|safe }};
+const prophetCtx = document.getElementById('prophetChart').getContext('2d');
+new Chart(prophetCtx, {
+    type: 'line',
+    data: {
+        labels: prophetData.dates,
+        datasets: [{
+            label: 'Historical',
+            data: prophetData.historical,
+            borderColor: 'rgba(75, 192, 192, 1)',
+            backgroundColor: 'transparent'
+        }, {
+            label: 'Forecast',
+            data: prophetData.forecast,
+            borderColor: 'rgba(255, 99, 132, 1)',
+            backgroundColor: 'rgba(255, 99, 132, 0.1)',
+            borderDash: [5, 5]
+        }, {
+            label: 'Upper Bound',
+            data: prophetData.upper,
+            borderColor: 'rgba(255, 206, 86, 0.5)',
+            backgroundColor: 'transparent',
+            borderDash: [2, 2]
+        }, {
+            label: 'Lower Bound',
+            data: prophetData.lower,
+            borderColor: 'rgba(255, 206, 86, 0.5)',
+            backgroundColor: 'transparent',
+            borderDash: [2, 2]
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        }
+    }
+});
+{% endif %}
+</script>
+{% endblock %}

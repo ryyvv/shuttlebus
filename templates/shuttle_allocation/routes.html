@@ -1,0 +1,207 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Shuttle Routes - Shuttle Allocation System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">
+            <i class="fas fa-route"></i> Shuttle Routes
+        </h1>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-list"></i> Active Routes</h5>
+            </div>
+            <div class="card-body">
+                {% if routes %}
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Route Name</th>
+                                    <th>Origin</th>
+                                    <th>Destination</th>
+                                    <th>Cost</th>
+                                    <th>Capacity</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for route in routes %}
+                                <tr>
+                                    <td><strong>{{ route.name }}</strong></td>
+                                    <td>
+                                        <i class="fas fa-map-marker-alt text-success"></i>
+                                        {{ route.origin }}
+                                    </td>
+                                    <td>
+                                        <i class="fas fa-map-marker-alt text-danger"></i>
+                                        {{ route.destination }}
+                                    </td>
+                                    <td>₱{{ route.cost_per_trip|intcomma }}</td>
+                                    <td>{{ route.capacity }} passengers</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-primary" onclick="showRoute({{ route.id }}, '{{ route.origin }}', '{{ route.destination }}', '{{ route.name }}')">
+                                            <i class="fas fa-map"></i> View Map
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted">No routes available.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-map"></i> Route Map</h5>
+            </div>
+            <div class="card-body">
+                <div id="routeMap" style="height: 400px; width: 100%;"></div>
+                <div id="routeInfo" class="mt-3 text-center" style="display: none;">
+                    <h6 id="routeName"></h6>
+                    <div class="row">
+                        <div class="col-6">
+                            <i class="fas fa-map-marker-alt text-success"></i>
+                            <small class="d-block" id="originName"></small>
+                        </div>
+                        <div class="col-6">
+                            <i class="fas fa-map-marker-alt text-danger"></i>
+                            <small class="d-block" id="destName"></small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+let map;
+let currentMarkers = [];
+
+// Initialize map
+document.addEventListener('DOMContentLoaded', function() {
+    map = L.map('routeMap').setView([14.5995, 120.9842], 11);
+    
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+});
+
+// Philippine locations coordinates
+const locations = {
+    'Downtown Plaza': [14.5995, 120.9842],
+    'Business District': [14.5547, 121.0244],
+    'City Center': [14.5995, 120.9842],
+    'International Airport': [14.5086, 121.0194],
+    'Main Campus': [14.6507, 121.1029],
+    'Research Park': [14.6507, 121.1129],
+    'Medical Center': [14.5794, 120.9721],
+    'General Hospital': [14.5894, 120.9821],
+    'Innovation Center': [14.5547, 121.0244],
+    'Tech Park': [14.5647, 121.0344],
+    'Retail Plaza': [14.5695, 120.9942],
+    'Grand Mall': [14.5795, 120.9742],
+    'Suburb Heights': [14.6195, 121.0042],
+    'Factory District': [14.5395, 120.9642],
+    'Warehouse Area': [14.5295, 120.9542],
+    'Coastal Road': [14.5495, 120.9342],
+    'Beach Resort': [14.5395, 120.9242],
+    'Valley Station': [14.6795, 121.0542],
+    'Mountain Lodge': [14.6895, 121.0642],
+    'Athletic Center': [14.5895, 121.0142],
+    'Stadium Plaza': [14.5995, 121.0242],
+    'City Hall': [14.5895, 120.9742],
+    'Federal Building': [14.5995, 120.9842],
+    'Theater Row': [14.6095, 120.9942],
+    'Concert Hall': [14.6195, 121.0042],
+    'Bank Plaza': [14.5747, 121.0144],
+    'Stock Exchange': [14.5847, 121.0244],
+    'School District': [14.6407, 121.0929],
+    'University Campus': [14.6507, 121.1029],
+    'Clinic Center': [14.5694, 120.9821],
+    'Specialty Hospital': [14.5794, 120.9921],
+    'Shopping Center': [14.5595, 120.9642],
+    'Outlet Mall': [14.5695, 120.9742],
+    'Office Park': [14.5447, 121.0144],
+    'Business Tower': [14.5547, 121.0244],
+    'Hotel District': [14.5895, 120.9542],
+    'Tourist Attractions': [14.5995, 120.9642],
+    'Residential Area': [14.6295, 121.0142],
+    'Commercial District': [14.5395, 121.0042]
+};
+
+function showRoute(routeId, origin, destination, routeName) {
+    // Clear existing markers
+    currentMarkers.forEach(marker => map.removeLayer(marker));
+    currentMarkers = [];
+    
+    // Get coordinates
+    const originCoords = locations[origin] || [14.5995, 120.9842];
+    const destCoords = locations[destination] || [14.5547, 121.0244];
+    
+    // Add origin marker (green)
+    const originMarker = L.marker(originCoords, {
+        icon: L.icon({
+            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+            shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+            iconSize: [25, 41],
+            iconAnchor: [12, 41],
+            popupAnchor: [1, -34],
+            shadowSize: [41, 41]
+        })
+    }).addTo(map);
+    originMarker.bindPopup('<b>Origin:</b><br>' + origin);
+    currentMarkers.push(originMarker);
+    
+    // Add destination marker (red)
+    const destMarker = L.marker(destCoords, {
+        icon: L.icon({
+            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+            shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+            iconSize: [25, 41],
+            iconAnchor: [12, 41],
+            popupAnchor: [1, -34],
+            shadowSize: [41, 41]
+        })
+    }).addTo(map);
+    destMarker.bindPopup('<b>Destination:</b><br>' + destination);
+    currentMarkers.push(destMarker);
+    
+    // Draw route line
+    const routeLine = L.polyline([originCoords, destCoords], {
+        color: 'blue',
+        weight: 4,
+        opacity: 0.7
+    }).addTo(map);
+    currentMarkers.push(routeLine);
+    
+    // Update route info
+    document.getElementById('routeName').textContent = routeName;
+    document.getElementById('originName').textContent = origin;
+    document.getElementById('destName').textContent = destination;
+    document.getElementById('routeInfo').style.display = 'block';
+    
+    // Fit map to show route
+    const group = new L.featureGroup([originMarker, destMarker]);
+    map.fitBounds(group.getBounds().pad(0.1));
+}
+</script>
+{% endblock %}

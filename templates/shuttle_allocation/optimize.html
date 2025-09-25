@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+
+{% block title %}Optimize Allocation - Shuttle Allocation System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">
+            <i class="fas fa-cogs"></i> Shuttle Allocation Optimization
+        </h1>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-play"></i> Run Optimization</h5>
+            </div>
+            <div class="card-body">
+                <p class="mb-4">
+                    The optimization algorithm will automatically assign passengers to shuttle schedules 
+                    to minimize total cost while respecting capacity constraints.
+                </p>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle"></i>
+                        <strong>Optimization Process:</strong>
+                        <ul class="mb-0 mt-2">
+                            <li>Analyzes unallocated passengers</li>
+                            <li>Reviews available shuttle schedules</li>
+                            <li>Applies linear programming to minimize costs</li>
+                            <li>Respects capacity constraints</li>
+                            <li>Sends email notifications automatically</li>
+                        </ul>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success btn-lg">
+                        <i class="fas fa-cogs"></i> Start Optimization
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-bar"></i> Current Status</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Unallocated Passengers</label>
+                    <div class="progress">
+                        <div class="progress-bar bg-warning" style="width: {{ unallocated_percentage|floatformat:0 }}%">{{ unallocated_percentage|floatformat:0 }}%</div>
+                    </div>
+                    <small class="text-muted">{{ unallocated_passengers }} passengers waiting</small>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Available Schedules</label>
+                    <div class="progress">
+                        <div class="progress-bar bg-info" style="width: {{ available_percentage|floatformat:0 }}%">{{ available_percentage|floatformat:0 }}%</div>
+                    </div>
+                    <small class="text-muted">{{ available_schedules }} schedules available</small>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">System Capacity</label>
+                    <div class="progress">
+                        <div class="progress-bar bg-success" style="width: {{ capacity_percentage|floatformat:0 }}%">{{ capacity_percentage|floatformat:0 }}%</div>
+                    </div>
+                    <small class="text-muted">{{ total_capacity }} total seats</small>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-lightbulb"></i> Optimization Tips</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success"></i>
+                        Ensure passenger data is uploaded
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success"></i>
+                        Verify shuttle schedules are active
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success"></i>
+                        Check route capacity settings
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success"></i>
+                        Review cost parameters
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
